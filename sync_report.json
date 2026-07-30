@@ -1,0 +1,788 @@
+{
+  "updated": [
+    {
+      "name": "בוכניק יצחק אורית",
+      "oldSerial": "78",
+      "newSerial": "1"
+    },
+    {
+      "name": "דיקאניו  ניקולה הגר",
+      "oldSerial": "14",
+      "newSerial": "3"
+    },
+    {
+      "name": "אוחיון אלעד אפרת",
+      "oldSerial": "13",
+      "newSerial": "4"
+    },
+    {
+      "name": "לידר נאור דניאל",
+      "oldSerial": "4",
+      "newSerial": "5"
+    },
+    {
+      "name": "גיל טל חי שירן שרי",
+      "oldSerial": "5",
+      "newSerial": "6"
+    },
+    {
+      "name": "ספרים אורן אסנת",
+      "oldSerial": "6",
+      "newSerial": "7"
+    },
+    {
+      "name": "טבול ערן משה עדי טימור",
+      "oldSerial": "7",
+      "newSerial": "8"
+    },
+    {
+      "name": "מונטג חן טלי",
+      "oldSerial": "8",
+      "newSerial": "9"
+    },
+    {
+      "name": "מסורי יובל מיטל",
+      "oldSerial": "51",
+      "newSerial": "10"
+    },
+    {
+      "name": "בוסיבה מייק ענבר",
+      "oldSerial": "39",
+      "newSerial": "12"
+    },
+    {
+      "name": "בראל דן מיכל",
+      "oldSerial": "31",
+      "newSerial": "13"
+    },
+    {
+      "name": "כחלון דרור מיטל",
+      "oldSerial": "23",
+      "newSerial": "14"
+    },
+    {
+      "name": "ריצנר דימה ויקי",
+      "oldSerial": "10",
+      "newSerial": "15"
+    },
+    {
+      "name": "בוכניק אופיר",
+      "oldSerial": "3",
+      "newSerial": "16"
+    },
+    {
+      "name": "שדה שגב יפעת",
+      "oldSerial": "16",
+      "newSerial": "17"
+    },
+    {
+      "name": "ניסים יגאל קטי",
+      "oldSerial": "17",
+      "newSerial": "18"
+    },
+    {
+      "name": "כהן מעוז מירב",
+      "oldSerial": "12",
+      "newSerial": "23"
+    },
+    {
+      "name": "שמש נועם אירנה",
+      "oldSerial": "38",
+      "newSerial": "24"
+    },
+    {
+      "name": "קובלסקי בר שירן",
+      "oldSerial": "24",
+      "newSerial": "25"
+    },
+    {
+      "name": "קלרטג שי אולגה",
+      "oldSerial": "35",
+      "newSerial": "26"
+    },
+    {
+      "name": "ארבל גרינברג רענן עדה",
+      "oldSerial": "25",
+      "newSerial": "27"
+    },
+    {
+      "name": "מוזס אלון נועה",
+      "oldSerial": "30",
+      "newSerial": "29"
+    },
+    {
+      "name": "ליבוביץ חן מור",
+      "oldSerial": "40",
+      "newSerial": "30"
+    },
+    {
+      "name": "אבידן דודו הדר",
+      "oldSerial": "18",
+      "newSerial": "31"
+    },
+    {
+      "name": "וידבסקי גרינברג רועי נוית",
+      "oldSerial": "27",
+      "newSerial": "32"
+    },
+    {
+      "name": "שלום יניב אסתי מור",
+      "oldSerial": "29",
+      "newSerial": "33"
+    },
+    {
+      "name": "צור אורן אלינור",
+      "oldSerial": "32",
+      "newSerial": "34"
+    },
+    {
+      "name": "לוי אייל לימור",
+      "oldSerial": "33",
+      "newSerial": "35"
+    },
+    {
+      "name": "שקד אוריאל דיאנה",
+      "oldSerial": "26",
+      "newSerial": "36"
+    },
+    {
+      "name": "אדרי איציק לבנה",
+      "oldSerial": "11",
+      "newSerial": "37"
+    },
+    {
+      "name": "אלפסי יוגב אביטל",
+      "oldSerial": "34",
+      "newSerial": "38"
+    },
+    {
+      "name": "דגני עמית שרית",
+      "oldSerial": "37",
+      "newSerial": "39"
+    },
+    {
+      "name": "כהן גולן עידן נטע לי",
+      "oldSerial": "36",
+      "newSerial": "40"
+    },
+    {
+      "name": "אדלשטיין עומר לי",
+      "oldSerial": "49",
+      "newSerial": "42"
+    },
+    {
+      "name": "ויצמן פולאק רועי מיכל",
+      "oldSerial": "47",
+      "newSerial": "43"
+    },
+    {
+      "name": "עזר יצחק",
+      "oldSerial": "53",
+      "newSerial": "44"
+    },
+    {
+      "name": "כרם יער ריחן",
+      "oldSerial": "52",
+      "newSerial": "46"
+    },
+    {
+      "name": "גואטה אלעד קרן",
+      "oldSerial": "48",
+      "newSerial": "47"
+    },
+    {
+      "name": "אדרי מישל נורית",
+      "oldSerial": "43",
+      "newSerial": "48"
+    },
+    {
+      "name": "בן גיגי רפאל איילת",
+      "oldSerial": "50",
+      "newSerial": "49"
+    },
+    {
+      "name": "כהן זרח",
+      "oldSerial": "58",
+      "newSerial": "50"
+    },
+    {
+      "name": "ד'ר יחיאל שבי",
+      "oldSerial": "44",
+      "newSerial": "52"
+    },
+    {
+      "name": "שטרית יובל טלי",
+      "oldSerial": "15",
+      "newSerial": "53"
+    },
+    {
+      "name": "זליקוביץ גיא",
+      "oldSerial": "42",
+      "newSerial": "54"
+    },
+    {
+      "name": "בוזגלו ניר נופר",
+      "oldSerial": "46",
+      "newSerial": "56"
+    },
+    {
+      "name": "די-פנס (99) בעמ דני",
+      "oldSerial": "67",
+      "newSerial": "57"
+    },
+    {
+      "name": "זקוי עבודות ברזל וריתוך סדיקוב זקוי סדיקוב יובל",
+      "oldSerial": "74",
+      "newSerial": "61"
+    },
+    {
+      "name": "בראל (חווה) אלון",
+      "oldSerial": "62",
+      "newSerial": "63"
+    },
+    {
+      "name": "כהן עמק",
+      "oldSerial": "63",
+      "newSerial": "64"
+    },
+    {
+      "name": "בוכניק יצחק - מטע",
+      "oldSerial": "65",
+      "newSerial": "67"
+    },
+    {
+      "name": "ד'ר יחיאל שבי",
+      "oldSerial": "44",
+      "newSerial": "69"
+    },
+    {
+      "name": "רזפול ייזום והשקעות (2015) בע'מ",
+      "oldSerial": "69",
+      "newSerial": "70"
+    },
+    {
+      "name": "שלוסברג דור יוגב גיא דור גיא",
+      "oldSerial": "54",
+      "newSerial": "71"
+    },
+    {
+      "name": "סאפן יעקב סימה",
+      "oldSerial": "71",
+      "newSerial": "72"
+    },
+    {
+      "name": "גופשטיין אלכס שרית",
+      "oldSerial": "45",
+      "newSerial": "73"
+    },
+    {
+      "name": "מאיר גבע נועה",
+      "oldSerial": "72",
+      "newSerial": "74"
+    },
+    {
+      "name": "דהן אבי יאנה",
+      "oldSerial": "70",
+      "newSerial": "75"
+    },
+    {
+      "name": "מירן נדב",
+      "oldSerial": "73",
+      "newSerial": "76"
+    },
+    {
+      "name": "לינדנר זיוית",
+      "oldSerial": "76",
+      "newSerial": "78"
+    },
+    {
+      "name": "דניאל אברהם רחמים אורלי",
+      "oldSerial": "77",
+      "newSerial": "79"
+    },
+    {
+      "name": "בוכניק יצחק אורית",
+      "oldSerial": "78",
+      "newSerial": "80"
+    },
+    {
+      "name": "דולינסקי דני עפרה",
+      "oldSerial": "79",
+      "newSerial": "81"
+    },
+    {
+      "name": "וילגובולסקי יצחק שרה",
+      "oldSerial": "81",
+      "newSerial": "83"
+    },
+    {
+      "name": "קציר שוחט צחי פבקה",
+      "oldSerial": "82",
+      "newSerial": "84"
+    },
+    {
+      "name": "זיקרי  חנה אסתר",
+      "oldSerial": "83",
+      "newSerial": "85"
+    },
+    {
+      "name": "סעדיה שחר איריס",
+      "oldSerial": "84",
+      "newSerial": "86"
+    },
+    {
+      "name": "הר-גיל דרור עמית",
+      "oldSerial": "85",
+      "newSerial": "87"
+    },
+    {
+      "name": "צורי אמנון פטריסיה",
+      "oldSerial": "86",
+      "newSerial": "88"
+    },
+    {
+      "name": "מרטון גיתי ג'ייד אנה מישל",
+      "oldSerial": "87",
+      "newSerial": "89"
+    },
+    {
+      "name": "קורן גאיה דילן",
+      "oldSerial": "88",
+      "newSerial": "90"
+    },
+    {
+      "name": "עזר בנימין ורדה",
+      "oldSerial": "89",
+      "newSerial": "91"
+    },
+    {
+      "name": "נשיב ארי אביטל",
+      "oldSerial": "90",
+      "newSerial": "92"
+    },
+    {
+      "name": "אורן אמנון מרים",
+      "oldSerial": "91",
+      "newSerial": "93"
+    },
+    {
+      "name": "רקושקין ולרי מריה",
+      "oldSerial": "92",
+      "newSerial": "94"
+    },
+    {
+      "name": "זיגדון עופר ליאת",
+      "oldSerial": "93",
+      "newSerial": "95"
+    },
+    {
+      "name": "אהרון טל סיוון",
+      "oldSerial": "94",
+      "newSerial": "96"
+    },
+    {
+      "name": "איצקוביץ דורון ענת",
+      "oldSerial": "95",
+      "newSerial": "97"
+    },
+    {
+      "name": "מיסן יורם והלן",
+      "oldSerial": "96",
+      "newSerial": "98"
+    },
+    {
+      "name": "לוי יפתע ליאת",
+      "oldSerial": "97",
+      "newSerial": "99"
+    },
+    {
+      "name": "נאור נפתלי אירית",
+      "oldSerial": "98",
+      "newSerial": "100"
+    },
+    {
+      "name": "כרמי מור",
+      "oldSerial": "99",
+      "newSerial": "101"
+    },
+    {
+      "name": "קורצר רז",
+      "oldSerial": "100",
+      "newSerial": "102"
+    },
+    {
+      "name": "נהב דני טלי",
+      "oldSerial": "101",
+      "newSerial": "103"
+    },
+    {
+      "name": "אפשטיין דובי",
+      "oldSerial": "102",
+      "newSerial": "104"
+    },
+    {
+      "name": "מורג בלק סול נעמה",
+      "oldSerial": "103",
+      "newSerial": "105"
+    },
+    {
+      "name": "גלעד זוהר גלית",
+      "oldSerial": "104",
+      "newSerial": "106"
+    },
+    {
+      "name": "פרידמן צולפאייב דויד שיר",
+      "oldSerial": "105",
+      "newSerial": "107"
+    },
+    {
+      "name": "עטל רשקובסקי אלכס אמונה",
+      "oldSerial": "106",
+      "newSerial": "108"
+    },
+    {
+      "name": "קובליוב מרינה",
+      "oldSerial": "107",
+      "newSerial": "109"
+    },
+    {
+      "name": "כהן עופר בוסתן תאנים",
+      "oldSerial": "136",
+      "newSerial": "110"
+    },
+    {
+      "name": "וולנר נועם אדווה",
+      "oldSerial": "110",
+      "newSerial": "112"
+    },
+    {
+      "name": "שני  נעמי",
+      "oldSerial": "111",
+      "newSerial": "113"
+    },
+    {
+      "name": "בורשטיין מאיר רינה",
+      "oldSerial": "112",
+      "newSerial": "114"
+    },
+    {
+      "name": "עזר יצחק",
+      "oldSerial": "53",
+      "newSerial": "115"
+    },
+    {
+      "name": "פריד צביקה אסתי",
+      "oldSerial": "114",
+      "newSerial": "116"
+    },
+    {
+      "name": "ווייס ישראל דינה",
+      "oldSerial": "115",
+      "newSerial": "117"
+    },
+    {
+      "name": "שיטריט שמעון יהודית",
+      "oldSerial": "116",
+      "newSerial": "118"
+    },
+    {
+      "name": "ארמה אלדד קרן",
+      "oldSerial": "117",
+      "newSerial": "119"
+    },
+    {
+      "name": "ארמה חביב ענת",
+      "oldSerial": "118",
+      "newSerial": "120"
+    },
+    {
+      "name": "שקד חגי טליה",
+      "oldSerial": "119",
+      "newSerial": "121"
+    },
+    {
+      "name": "בן עמי אבישי הגר",
+      "oldSerial": "120",
+      "newSerial": "122"
+    },
+    {
+      "name": "פולסקי סרגיי יופה אולגה",
+      "oldSerial": "121",
+      "newSerial": "123"
+    },
+    {
+      "name": "יורוביץ דב נטלי",
+      "oldSerial": "122",
+      "newSerial": "124"
+    },
+    {
+      "name": "ויינשטיין יובל ועודד עודד יובל",
+      "oldSerial": "123",
+      "newSerial": "125"
+    },
+    {
+      "name": "רזניק בן מיכל",
+      "oldSerial": "124",
+      "newSerial": "126"
+    },
+    {
+      "name": "דיין אריאל ליברנט גילה",
+      "oldSerial": "125",
+      "newSerial": "127"
+    },
+    {
+      "name": "שדה קרול",
+      "oldSerial": "126",
+      "newSerial": "128"
+    },
+    {
+      "name": "סטולר אלכסנדר רחל",
+      "oldSerial": "127",
+      "newSerial": "129"
+    },
+    {
+      "name": "יוסף אהוד שרי שרה",
+      "oldSerial": "128",
+      "newSerial": "130"
+    },
+    {
+      "name": "אהרון לימור",
+      "oldSerial": "129",
+      "newSerial": "131"
+    },
+    {
+      "name": "דותן חן ירדן",
+      "oldSerial": "130",
+      "newSerial": "132"
+    },
+    {
+      "name": "נאור רונן טטיאנה",
+      "oldSerial": "131",
+      "newSerial": "133"
+    },
+    {
+      "name": "הורנשטיין רועי אורטל",
+      "oldSerial": "132",
+      "newSerial": "134"
+    },
+    {
+      "name": "וולקוב אלכס אלינה",
+      "oldSerial": "133",
+      "newSerial": "135"
+    },
+    {
+      "name": "פדריבה מטיאס גילי",
+      "oldSerial": "134",
+      "newSerial": "136"
+    },
+    {
+      "name": "שוורצר צחי ימית",
+      "oldSerial": "135",
+      "newSerial": "137"
+    },
+    {
+      "name": "כהן עופר בוסתן תאנים",
+      "oldSerial": "136",
+      "newSerial": "138"
+    },
+    {
+      "name": "עובדיה שחר",
+      "oldSerial": "137",
+      "newSerial": "139"
+    },
+    {
+      "name": "קרבצוב ניקולאי",
+      "oldSerial": "138",
+      "newSerial": "140"
+    },
+    {
+      "name": "שבי יחיאל דורית",
+      "oldSerial": "139",
+      "newSerial": "141"
+    },
+    {
+      "name": "בלכר זיו נגה",
+      "oldSerial": "140",
+      "newSerial": "142"
+    },
+    {
+      "name": "עזר אלעד עדי",
+      "oldSerial": "141",
+      "newSerial": "143"
+    },
+    {
+      "name": "אבבה וורקו אצ'אוטה",
+      "oldSerial": "142",
+      "newSerial": "144"
+    },
+    {
+      "name": "מזור אבי",
+      "oldSerial": "143",
+      "newSerial": "145"
+    },
+    {
+      "name": "נשיב שי",
+      "oldSerial": "144",
+      "newSerial": "146"
+    },
+    {
+      "name": "אלישר  לידיה",
+      "oldSerial": "146",
+      "newSerial": "148"
+    },
+    {
+      "name": "יופה ולדימיר נטליה",
+      "oldSerial": "147",
+      "newSerial": "149"
+    }
+  ],
+  "missingInDB": [
+    {
+      "name": "הלמן שמואל",
+      "serial": "11"
+    },
+    {
+      "name": "חיים  סיון",
+      "serial": "22"
+    },
+    {
+      "name": "אלמוג דורון ענת",
+      "serial": "45"
+    },
+    {
+      "name": "כהן אלדר עדי",
+      "serial": "51"
+    },
+    {
+      "name": "שמר אברהם שירי",
+      "serial": "58"
+    },
+    {
+      "name": "עדני אמיר",
+      "serial": "62"
+    },
+    {
+      "name": "דורצבכר עודד",
+      "serial": "77"
+    },
+    {
+      "name": "סלע מרים",
+      "serial": "82"
+    },
+    {
+      "name": "מולכו-בודנר  נוי",
+      "serial": "111"
+    },
+    {
+      "name": "גואטה אלעד",
+      "serial": "147"
+    }
+  ],
+  "missingInCSV": [
+    {
+      "name": "שכן 2",
+      "dbId": "2KEKXP72oyejCilNamQc",
+      "serial_number": "153"
+    },
+    {
+      "name": "שכן של שלימק",
+      "dbId": "2pBV0d0B5iy3sZsuh6wH",
+      "serial_number": "150"
+    },
+    {
+      "name": "בת ואבי איצקוביץ כהן",
+      "dbId": "4QfQEKrBscYpW2hg9vnY",
+      "serial_number": "156"
+    },
+    {
+      "name": "שכן 1",
+      "dbId": "4vx04IKyGp3c8qk7CJSR",
+      "serial_number": "152"
+    },
+    {
+      "name": "סגל",
+      "dbId": "88hW9NzUT8p9gk2ZkoZp",
+      "serial_number": "151"
+    },
+    {
+      "name": "שאול יוסף ",
+      "dbId": "8xb5uBYv8CECHuEJEgsD",
+      "serial_number": "61"
+    },
+    {
+      "name": "אבבה",
+      "dbId": "9gN24eOS4a0ld60qAg0F",
+      "serial_number": "155"
+    },
+    {
+      "name": "גאוסלקר אבנר סיון",
+      "dbId": "CripcJCxh9bQX1K0wLea",
+      "serial_number": "22"
+    },
+    {
+      "name": "בראל אלון אורנה",
+      "dbId": "HDm0t00gIuxecFJHwiKC",
+      "serial_number": "75"
+    },
+    {
+      "name": "מאסס יניר ליאת",
+      "dbId": "HVbKHoB1mlzteCXz4pys",
+      "serial_number": "9"
+    },
+    {
+      "name": "סלע מרים מרים",
+      "dbId": "IlUOEb5aItwojrOruVjC",
+      "serial_number": "80"
+    },
+    {
+      "name": "שפר",
+      "dbId": "Mv05qs64CLiIsNUMSUyO",
+      "serial_number": "148"
+    },
+    {
+      "name": "שכן של מוזס",
+      "dbId": "OKQoFMd3r50el8wEZZ7x",
+      "serial_number": "151"
+    },
+    {
+      "name": "מחפודה אברהם שירי",
+      "dbId": "P5SV49wWMCz72smJhcsl",
+      "serial_number": "57"
+    },
+    {
+      "name": "אפשטיין אלון  ",
+      "dbId": "Va3qZ54GAa160e87wWH9",
+      "serial_number": "145"
+    },
+    {
+      "name": "שכן -סגל",
+      "dbId": "caQX40bUHCS4dk2HrA4u",
+      "serial_number": "152"
+    },
+    {
+      "name": "שלימק",
+      "dbId": "qJbwuTPLmWL7eyBAH7d2",
+      "serial_number": "149"
+    },
+    {
+      "name": "מולכו-  בודנר נוי",
+      "dbId": "sZtxSPD5anXbp9YPeLV6",
+      "serial_number": "109"
+    },
+    {
+      "name": "יובל טלי שטרית 2",
+      "dbId": "su2zoTBavF6mVbG0Usbe",
+      "serial_number": "154"
+    },
+    {
+      "name": "שכן של שטרית",
+      "dbId": "vWZYMlnl2vLm9UY2YUhS",
+      "serial_number": "155"
+    },
+    {
+      "name": "אליאס",
+      "dbId": "yRi9pARWRA2SV7CuTLhB",
+      "serial_number": "154"
+    }
+  ]
+}

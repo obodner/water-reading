@@ -1,0 +1,668 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { getConsumers, Consumer, saveBatchReadings, addConsumer, sealMonth, isMonthSealed } from '../services/db';
+import { Save, Search, Download, Plus, X, Loader, Filter, CheckCircle } from 'lucide-react';
+
+export const BatchEntry: React.FC = () => {
+    // Current Month/Year selection
+    const now = new Date();
+    const [month, setMonth] = useState(now.getMonth() + 1); // 1-12
+    const [year, setYear] = useState(now.getFullYear() % 100); // 25
+
+    // Data & Search
+    const [consumers, setConsumers] = useState<Consumer[]>([]);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [readings, setReadings] = useState<Record<string, number>>({});
+    // Dirty tracking: store IDs of changed records
+    const [dirty, setDirty] = useState<Set<string>>(new Set());
+    const [loading, setLoading] = useState(false);
+    const [activeTab, setActiveTab] = useState<'water' | 'electricity'>('water');
+
+    // Keep live refs to prevent stale closure issues in async callbacks (auto-save / loadData)
+    const readingsRef = useRef(readings);
+    const dirtyRef = useRef(dirty);
+    useEffect(() => { readingsRef.current = readings; }, [readings]);
+    useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+
+    // New Consumer Modal State
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [isSubmittingConsumer, setIsSubmittingConsumer] = useState(false);
+    const [newConsumer, setNewConsumer] = useState({
+        name: '',
+        serial_number: '',
+        meter_number: '',
+        house_number: '',
+        type: activeTab
+    });
+
+    // Sticky Missing Filter State
+    const [missingFilterActive, setMissingFilterActive] = useState(false);
+    const [missingInitialIds, setMissingInitialIds] = useState<Set<string>>(new Set());
+
+    // Seal State
+    const [isSealed, setIsSealed] = useState(false);
+    const [isSealing, setIsSealing] = useState(false);
+    const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+
+    // Auto-save State
+    const [autoSaveTick, setAutoSaveTick] = useState(Date.now());
+
+    const targetKey = `${month.toString().padStart(2, '0')}_${year}`;
+
+    // Calculate previous key (Month - 1)
+    const prevKey = useMemo(() => {
+        let m = month - 1;
+        let y = year;
+        if (m === 0) {
+            m = 12;
+            y = y - 1;
+        }
+        return `${m.toString().padStart(2, '0')}_${y}`;
+    }, [month, year]);
+
+    // Calculate previous-previous key (Month - 2) for Previous Consumption calc
+    const prevPrevKey = useMemo(() => {
+        let m = month - 2;
+        let y = year;
+        if (m <= 0) {
+            m += 12;
+            y -= 1;
+        }
+        return `${m.toString().padStart(2, '0')}_${y}`;
+    }, [month, year]);
+
+    // Same Month Last Year
+    const lastYearKey = useMemo(() => {
+        const m = month;
+        const y = year - 1;
+        return `${m.toString().padStart(2, '0')}_${y}`;
+    }, [month, year]);
+
+    // Previous Month Last Year (for consumption calc)
+    const prevLastYearKey = useMemo(() => {
+        let m = month - 1;
+        let y = year - 1;
+        if (m === 0) {
+            m = 12;
+            y = y - 1;
+        }
+        return `${m.toString().padStart(2, '0')}_${y}`;
+    }, [month, year]);
+
+    useEffect(() => {
+        loadData(true);
+    }, [targetKey, activeTab]);
+
+    const loadData = async (resetDirty = false) => {
+        setLoading(true);
+        try {
+            const sealed = await isMonthSealed(targetKey, activeTab);
+            setIsSealed(sealed);
+
+            const data = await getConsumers();
+            // Sort numerically by serial number
+            data.sort((a, b) => parseInt(a.serial_number) - parseInt(b.serial_number));
+            setConsumers(data);
+
+            // Pre-fill existing readings for this month if any
+            const existing: Record<string, number> = {};
+            data.forEach(c => {
+                if (c.readings[targetKey] !== undefined) {
+                    existing[c.id] = c.readings[targetKey];
+                }
+            });
+
+            if (resetDirty) {
+                setReadings(existing);
+                setDirty(new Set());
+            } else {
+                // Merge DB readings with current unsaved local edits
+                setReadings(prev => {
+                    const merged = { ...existing };
+                    dirtyRef.current.forEach(id => {
+                        if (prev[id] !== undefined) {
+                            merged[id] = prev[id];
+                        } else {
+                            delete merged[id];
+                        }
+                    });
+                    return merged;
+                });
+            }
+
+            // Reset sticky filter initial IDs if filter is active, so it re-evaluates missing rows
+            if (missingFilterActive) {
+                const missingIds = new Set<string>();
+                data.forEach(c => {
+                    if (existing[c.id] === undefined) {
+                        missingIds.add(c.id);
+                    }
+                });
+                setMissingInitialIds(missingIds);
+            }
+        } catch (error) {
+            console.error("Failed to load", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Auto-save Timer
+    useEffect(() => {
+        const intervalId = setInterval(() => {
+            setAutoSaveTick(Date.now());
+        }, 10000);
+        return () => clearInterval(intervalId);
+    }, []);
+
+    // Auto-save Execution
+    useEffect(() => {
+        if (dirty.size > 0 && !loading && !isSealed) {
+            handleSave(true); // Silent save
+        }
+    }, [autoSaveTick, isSealed]);
+
+    const handleReadingChange = (id: string, value: string) => {
+        const val = parseInt(value, 10);
+        if (!isNaN(val)) {
+            setReadings(prev => ({ ...prev, [id]: val }));
+            // Mark as dirty
+            setDirty(prev => new Set(prev).add(id));
+        } else {
+            // Handle empty
+            setReadings(prev => {
+                const next = { ...prev };
+                delete next[id];
+                return next;
+            });
+            // If cleared, still mark as dirty so we can remove/update logic if needed (though DB expects number)
+            setDirty(prev => new Set(prev).add(id));
+        }
+    };
+
+    const calculateConsumption = (c: Consumer) => {
+        const current = readings[c.id];
+        if (current === undefined) return null;
+
+        const prev = c.readings[prevKey] || 0;
+        const diff = current - prev;
+        return diff < 0 ? 0 : diff;
+    };
+
+    const handleSealMonth = async () => {
+        setIsSealing(true);
+        try {
+            if (dirty.size > 0) {
+                const saved = await handleSave(true);
+                if (!saved) {
+                    setIsSealing(false);
+                    return;
+                }
+            }
+
+            await sealMonth(targetKey, activeTab);
+            setIsSealed(true);
+            setIsConfirmModalOpen(false);
+        } catch (error) {
+            console.error(error);
+            alert('שגיאה בחתימת החודש');
+        } finally {
+            setIsSealing(false);
+        }
+    };
+
+    const handleSave = async (silent = false) => {
+        if (isSealed) return false;
+
+        const dirtyIds = Array.from(dirtyRef.current);
+
+        // If no changes, just reload or do nothing
+        if (dirtyIds.length === 0) {
+            if (!silent) alert('לא בוצעו שינויים לשמירה');
+            await loadData(false); // Reload to get latest data from other users
+            return true;
+        }
+
+        if (!silent && !confirm(`האם לשמור ${dirtyIds.length} שינויים עבור ${targetKey}?`)) return false;
+
+        // Snapshot values being saved to DB
+        const snapshotValues: Record<string, number | undefined> = {};
+        dirtyIds.forEach(id => {
+            snapshotValues[id] = readingsRef.current[id];
+        });
+
+        setLoading(true);
+        try {
+            // Only prepare updates for dirty records
+            const updates = dirtyIds.map(id => {
+                const val = snapshotValues[id];
+                const c = consumers.find(x => x.id === id)!;
+                // Recalculate consumption based on the new reading
+                const cons = calculateConsumption(c) ?? 0;
+
+                return { consumerId: id, reading: val || 0, consumption: cons };
+            });
+
+            await saveBatchReadings(targetKey, updates);
+
+            if (!silent) alert('הנתונים נשמרו בהצלחה');
+
+            // Clear dirty flags only for IDs whose current reading matches what was saved.
+            // If the user edited a field while saveBatchReadings was in flight, it remains dirty!
+            setDirty(prev => {
+                const nextDirty = new Set(prev);
+                dirtyIds.forEach(id => {
+                    if (readingsRef.current[id] === snapshotValues[id]) {
+                        nextDirty.delete(id);
+                    }
+                });
+                return nextDirty;
+            });
+
+            // Reload data to reflect our changes AND fetch any updates from other users, preserving unsaved edits
+            await loadData(false);
+            return true;
+        } catch (e) {
+            console.error(e);
+            alert('שגיאה בשמירה');
+            return false;
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleAddConsumer = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsSubmittingConsumer(true);
+        try {
+            // Calculate next serial number safely, filtered by type
+            const typeConsumers = consumers.filter(c => (c.type || 'water') === activeTab);
+            const maxSerial = Math.max(...typeConsumers.map(c => parseInt(c.serial_number) || 0), 0);
+            const nextSerial = (maxSerial + 1).toString();
+
+            await addConsumer({
+                ...newConsumer,
+                serial_number: nextSerial,
+                note: '',
+                type: activeTab
+            });
+            setIsAddModalOpen(false);
+            setNewConsumer({ name: '', serial_number: '', meter_number: '', house_number: '', type: activeTab });
+            alert(`צרכן נוסף בהצלחה (מספר סידורי: ${nextSerial})`);
+            loadData();
+        } catch (error) {
+            console.error(error);
+            alert('שגיאה בהוספת צרכן');
+        } finally {
+            setIsSubmittingConsumer(false);
+        }
+    };
+
+    const tabConsumers = useMemo(() => consumers.filter(c => (c.type || 'water') === activeTab), [consumers, activeTab]);
+    const totalCount = tabConsumers.length;
+    const filledCount = tabConsumers.filter(c => readings[c.id] !== undefined).length;
+
+    const filteredConsumers = useMemo(() => {
+        let result = consumers;
+
+        // Filter by Search
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            result = result.filter(c =>
+                c.name.toLowerCase().includes(lower) ||
+                c.meter_number.includes(lower) ||
+                c.serial_number.includes(lower)
+            );
+        }
+
+        // Filter by Tab Type (Water/Electricity)
+        result = result.filter(c => (c.type || 'water') === activeTab);
+
+        // Filter by Missing Readings (Sticky)
+        if (missingFilterActive) {
+            result = result.filter(c => missingInitialIds.has(c.id));
+        }
+
+        return result;
+    }, [consumers, searchTerm, missingFilterActive, missingInitialIds, activeTab]);
+
+    const handleToggleMissingFilter = () => {
+        if (missingFilterActive) {
+            // Turn off
+            setMissingFilterActive(false);
+            setMissingInitialIds(new Set());
+        } else {
+            // Turn on - capture current missing IDs
+            const currentMissing = new Set<string>();
+            consumers.forEach(c => {
+                if (readings[c.id] === undefined) {
+                    currentMissing.add(c.id);
+                }
+            });
+            setMissingInitialIds(currentMissing);
+            setMissingFilterActive(true);
+        }
+    };
+
+    const handleExport = async () => {
+        if (confirm("האם ברצונך לשמור את השינויים לפני הייצוא?")) {
+            const saved = await handleSave(true); // silent save
+            if (!saved) return; // Abort if save failed
+        }
+
+        // Generate CSV
+        const headers = ["מספר סידורי", "שם", "מונה", "קריאה קודמת", "צריכה קודמת", "קריאה נוכחית", "צריכה"];
+        const rows = filteredConsumers.map(c => {
+            const prev = c.readings[prevKey] || 0;
+            const prevPrev = c.readings[prevPrevKey] || 0;
+            const prevCons = prev - prevPrev > 0 ? prev - prevPrev : 0;
+
+            const current = readings[c.id] || 0;
+            const consumption = readings[c.id] !== undefined ? calculateConsumption(c) || 0 : 0;
+
+            return [
+                c.serial_number,
+                `"${c.name}"`, // Quote name to handle commas
+                c.meter_number,
+                prev,
+                prevCons,
+                current,
+                consumption
+            ].join(",");
+        });
+
+        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `water_readings_${targetKey}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    return (
+        <div className="space-y-6 relative w-full">
+            {/* Tab Navigation */}
+            <div className="flex border-b border-gray-200">
+                <button
+                    onClick={() => setActiveTab('water')}
+                    className={`px-6 py-3 text-sm font-bold transition-colors border-b-2 ${activeTab === 'water' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    מים
+                </button>
+                <button
+                    onClick={() => setActiveTab('electricity')}
+                    className={`px-6 py-3 text-sm font-bold transition-colors border-b-2 ${activeTab === 'electricity' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    חשמל
+                </button>
+            </div>
+
+            <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center bg-white p-3 md:p-4 md:rounded-lg shadow-sm border-y md:border border-gray-100 sticky top-[49px] lg:top-0 z-20 gap-4">
+                <div className="flex flex-col gap-2 w-full lg:w-auto">
+                    <div className="flex items-center justify-between lg:justify-start gap-4">
+                        <h1 className="text-xl md:text-2xl font-bold text-gray-800">
+                            הזנה חודשית - {activeTab === 'water' ? 'מים' : 'חשמל'}
+                        </h1>
+                        <div className="flex items-center gap-2 bg-blue-50 p-1.5 md:p-2 rounded-md">
+                            <select value={month} onChange={e => setMonth(Number(e.target.value))} className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer text-sm md:text-base">
+                                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                                    <option key={m} value={m}>{m}</option>
+                                ))}
+                            </select>
+                            <span className="text-blue-400">/</span>
+                            <select value={year} onChange={e => setYear(Number(e.target.value))} className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer text-sm md:text-base">
+                                <option value={24}>2024</option>
+                                <option value={25}>2025</option>
+                                <option value={26}>2026</option>
+                            </select>
+                        </div>
+                    </div>
+                    {/* Progress Counter */}
+                    <div className="text-sm font-medium text-gray-500 flex items-center gap-2">
+                        הוזנו:
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${filledCount === totalCount ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+                            {filledCount} / {totalCount}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Legend for Asterisks - Centered */}
+                <div className="hidden xl:flex flex-col justify-center gap-0.5 text-[11px] font-medium bg-gray-50/50 px-3 py-1.5 rounded-lg border border-gray-100 min-w-[150px]">
+                    <div className="flex items-center gap-1.5">
+                        <span className="text-green-500 text-base leading-none font-bold">*</span>
+                        <span className="text-gray-600">חודש קודם</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <span className="text-purple-500 text-base leading-none font-bold">*</span>
+                        <span className="text-gray-600">חודש מקביל אשתקד</span>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                    <button
+                        onClick={() => setIsAddModalOpen(true)}
+                        className="btn p-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 shadow-sm"
+                        title="הוסף רשומה"
+                    >
+                        <Plus className="w-5 h-5 text-green-600" />
+                    </button>
+
+                    <div className="flex-1 relative min-w-[140px]">
+                        <Search className="absolute right-3 top-2.5 w-4 h-4 text-gray-400" />
+                        <input
+                            type="text"
+                            placeholder="חפש..."
+                            className="pr-9 pl-8 py-2 border rounded-md w-full focus:ring-2 focus:ring-primary outline-none transition-shadow text-sm"
+                            value={searchTerm}
+                            onChange={e => setSearchTerm(e.target.value)}
+                        />
+                        {searchTerm && (
+                            <button
+                                onClick={() => setSearchTerm('')}
+                                className="absolute left-2 top-2 text-gray-400 hover:text-gray-600"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        )}
+                    </div>
+
+                    <button
+                        onClick={handleToggleMissingFilter}
+                        className={`btn p-2 border border-gray-200 shadow-sm transition-colors ${missingFilterActive ? 'bg-orange-100 text-orange-700 border-orange-300' : 'bg-white text-gray-700 hover:bg-gray-50'}`}
+                        title="הצג רק שורות ללא קריאה"
+                    >
+                        <Filter className="w-5 h-5" />
+                    </button>
+
+                    <div className="flex gap-2">
+                        <button
+                            onClick={handleExport}
+                            className="btn p-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 shadow-sm"
+                            title="ייצוא לאקסל"
+                        >
+                            <Download className="w-5 h-5 text-blue-600" />
+                        </button>
+                        {!isSealed ? (
+                            <button
+                                onClick={() => setIsConfirmModalOpen(true)}
+                                className="btn p-2 bg-green-600 text-white hover:bg-green-700 shadow-sm font-bold text-sm md:text-base px-3 md:px-4 rounded-md flex items-center gap-1"
+                                title="חתום חודש (לא ניתן יהיה לערוך יותר)"
+                            >
+                                <CheckCircle className="w-4 h-4" />
+                                <span className="hidden md:inline">חתום חודש</span>
+                            </button>
+                        ) : (
+                            <div className="flex items-center gap-1 bg-gray-100 text-gray-500 font-bold px-3 md:px-4 py-2 rounded-md border border-gray-200 text-sm md:text-base" title="חודש זה חתום ולא ניתן לעריכה">
+                                <CheckCircle className="w-4 h-4" />
+                                <span className="hidden md:inline">חודש חתום</span>
+                            </div>
+                        )}
+                        <button
+                            onClick={() => handleSave(false)}
+                            disabled={loading || isSealed}
+                            className={`btn p-2 shadow-lg ${isSealed ? 'bg-gray-300 text-gray-500 cursor-not-allowed hidden md:flex' : 'btn-primary shadow-blue-200'}`}
+                            title={isSealed ? 'לא ניתן לשמור - החודש חתום' : 'שמור שינויים'}
+                        >
+                            {loading ? <Loader className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+                        </button>
+                    </div>
+                </div>
+            </header >
+
+            {/* Table Container - Mobile Full Bleed using negative margin */}
+            < div className="bg-white md:rounded-lg shadow border-y md:border border-gray-200 overflow-hidden" >
+                <div className="overflow-x-auto">
+                    <table className="w-full text-right min-w-[600px] md:min-w-[800px]">
+                        <thead className="bg-gray-50 text-gray-600 font-medium text-xs md:text-sm">
+                            <tr>
+                                {/* Sticky # Column - Hidden on Mobile */}
+                                <th className="hidden md:table-cell p-2 md:p-3 w-16 sticky right-0 bg-gray-50 z-20 border-l border-gray-100">#</th>
+                                {/* Sticky Name Column - Mobile: Right-0, Desktop: Right-16 */}
+                                <th className="p-2 md:p-3 sticky right-0 md:right-16 bg-gray-50 z-10 border-l border-gray-100 w-[45vw] md:w-auto text-right">שם</th>
+                                <th className="p-2 md:p-3 whitespace-nowrap">מונה</th>
+                                <th className="p-2 md:p-3 text-center whitespace-nowrap">קודם ({prevKey.split('_')[0]})</th>
+                                <th className="p-2 md:p-3 text-center whitespace-nowrap bg-orange-50/50 text-orange-800">צריכה קודמת</th>
+                                <th className="p-2 md:p-3 text-center bg-green-50 text-green-800 whitespace-nowrap">נוכחי ({targetKey.split('_')[0]})</th>
+                                <th className="p-2 md:p-3 text-center bg-blue-50 text-blue-800 whitespace-nowrap">צריכה</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 text-xs md:text-sm">
+                            {filteredConsumers.map(c => {
+                                const prev = c.readings[prevKey] || 0;
+                                const prevPrev = c.readings[prevPrevKey] || 0;
+                                const prevCons = prev - prevPrev;
+                                const displayPrevCons = prevCons < 0 ? 0 : prevCons;
+
+                                const curr = readings[c.id];
+                                const calc = calculateConsumption(c);
+
+                                // Alert Logic
+                                // 1. Last Month Consumption
+                                const lastMonthReading = c.readings[prevKey] || 0;
+                                const lastMonthPrevReading = c.readings[prevPrevKey] || 0;
+                                const lastMonthConsumption = lastMonthReading - lastMonthPrevReading;
+
+                                // 2. Last Year Same Month Consumption
+                                const lastYearReading = c.readings[lastYearKey] || 0;
+                                const lastYearPrevReading = c.readings[prevLastYearKey] || 0;
+                                const lastYearConsumption = lastYearReading - lastYearPrevReading;
+
+                                const isHighVsLastMonth = calc !== null && lastMonthConsumption > 0 && calc > lastMonthConsumption * 1.3;
+                                const isHighVsLastYear = calc !== null && lastYearConsumption > 0 && calc > lastYearConsumption * 1.3;
+
+                                return (
+                                    <tr key={c.id} className="hover:bg-gray-50 group">
+                                        <td className="hidden md:table-cell p-2 md:p-3 text-gray-400 font-mono sticky right-0 bg-white group-hover:bg-gray-50 z-20 border-l border-gray-100 text-xs">{c.serial_number}</td>
+                                        <td className="p-2 md:p-3 font-medium sticky right-0 md:right-16 bg-white group-hover:bg-gray-50 z-10 border-l border-gray-100 truncate max-w-[45vw] md:max-w-xs" title={c.name}>
+                                            {c.name}
+                                        </td>
+                                        <td className="p-2 md:p-3 font-mono text-gray-600">{c.meter_number}</td>
+                                        <td className="p-2 md:p-3 text-center text-gray-500 font-mono">
+                                            {c.readings[prevKey] !== undefined ? prev.toLocaleString() : <span className="text-red-300 text-[10px]">חסר</span>}
+                                        </td>
+                                        <td className="p-2 md:p-3 text-center text-orange-600 font-mono bg-orange-50/20 font-medium">
+                                            {displayPrevCons.toLocaleString()}
+                                        </td>
+                                        <td className="p-2 md:p-3 text-center bg-green-50/30">
+                                            <input
+                                                type="number"
+                                                className={`w-20 md:w-24 text-center p-1 border rounded focus:ring-2 focus:ring-green-500 focus:border-green-500 font-bold bg-white text-base md:text-sm shadow-sm ${isSealed ? 'bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed' : 'border-green-200'}`}
+                                                value={curr !== undefined ? curr : ''}
+                                                onChange={e => handleReadingChange(c.id, e.target.value)}
+                                                placeholder="..."
+                                                disabled={isSealed}
+                                            />
+                                        </td>
+                                        <td className="p-2 md:p-3 text-center bg-blue-50/30 font-bold text-blue-700 font-mono whitespace-nowrap">
+                                            {calc !== null ? calc.toLocaleString() : '-'}
+                                            {isHighVsLastMonth && (
+                                                <span className="text-green-500 text-lg leading-none ml-1 align-middle" title={`חריגה של מעל 30% לעומת חודש שעבר (${lastMonthConsumption})`}>*</span>
+                                            )}
+                                            {isHighVsLastYear && (
+                                                <span className="text-purple-500 text-lg leading-none ml-1 align-middle" title={`חריגה של מעל 30% לעומת אותו חודש שנה שעברה (${lastYearConsumption})`}>*</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div >
+
+            {/* Add Consumer Modal - Fixed Mobile Layout & Auto Serial */}
+            {
+                isAddModalOpen && (
+                    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+                        <div className="bg-white rounded-xl shadow-xl w-full max-w-xs sm:max-w-md p-4 sm:p-6 animate-in zoom-in-95 duration-200">
+                            <div className="flex justify-between items-center mb-4 sm:mb-6">
+                                <h2 className="text-lg sm:text-xl font-bold text-gray-800">הוספת צרכן {activeTab === 'water' ? 'מים' : 'חשמל'} חדש</h2>
+                                <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-red-500">
+                                    <X className="w-5 h-5 sm:w-6 sm:h-6" />
+                                </button>
+                            </div>
+                            <form onSubmit={handleAddConsumer} className="space-y-4">
+                                <div className="bg-blue-50 p-3 rounded-md border border-blue-100 flex justify-between items-center">
+                                    <span className="text-sm text-blue-800 font-medium">מספר סידורי אוטומטי:</span>
+                                    <span className="text-lg font-bold text-blue-600 font-mono">
+                                        {(Math.max(...consumers.filter(c => (c.type || 'water') === activeTab).map(c => parseInt(c.serial_number) || 0), 0) + 1)}
+                                    </span>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">שם מלא</label>
+                                    <input required type="text" className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 outline-none" value={newConsumer.name} onChange={e => setNewConsumer({ ...newConsumer, name: e.target.value })} />
+                                </div>
+
+                                <div className="flex gap-4">
+                                    <div className="flex-1">
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">מספר מונה</label>
+                                        <input required type="text" className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 outline-none" value={newConsumer.meter_number} onChange={e => setNewConsumer({ ...newConsumer, meter_number: e.target.value })} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">מספר בית</label>
+                                        <input required type="text" className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 outline-none" value={newConsumer.house_number} onChange={e => setNewConsumer({ ...newConsumer, house_number: e.target.value })} />
+                                    </div>
+                                </div>
+
+                                <div className="pt-2 sm:pt-4 flex gap-3">
+                                    <button type="button" onClick={() => setIsAddModalOpen(false)} className="flex-1 py-2 border rounded-md hover:bg-gray-50 text-gray-700 font-medium">ביטול</button>
+                                    <button type="submit" disabled={isSubmittingConsumer} className="flex-1 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                                        {isSubmittingConsumer ? <Loader className="w-5 h-5 animate-spin mx-auto" /> : 'שמור'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )
+            }
+
+            {/* Confirm Seal Modal */}
+            {isConfirmModalOpen && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6 text-center animate-in zoom-in-95 duration-200">
+                        <div className="mx-auto w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4">
+                            <CheckCircle className="w-6 h-6" />
+                        </div>
+                        <h2 className="text-xl font-bold text-gray-800 mb-2">חתימת חודש</h2>
+                        <p className="text-gray-600 mb-6 text-sm md:text-base">
+                            האם אתה בטוח שברצונך לחתום את החודש?
+                            <br />
+                            <strong className="text-red-500">לא ניתן יהיה לערוך את הנתונים לאחר מכן.</strong>
+                        </p>
+                        <div className="flex gap-3 mt-4">
+                            <button onClick={() => setIsConfirmModalOpen(false)} className="flex-1 py-2 border border-gray-200 rounded-md hover:bg-gray-50 text-gray-700 font-medium transition-colors">ביטול</button>
+                            <button onClick={handleSealMonth} disabled={isSealing} className="flex-1 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium shadow-sm disabled:opacity-50 transition-colors flex items-center justify-center">
+                                {isSealing ? <Loader className="w-5 h-5 animate-spin" /> : 'אישור'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div >
+    );
+};
