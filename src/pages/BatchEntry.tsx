@@ -1,6 +1,18 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getConsumers, Consumer, saveBatchReadings, addConsumer, sealMonth, isMonthSealed } from '../services/db';
-import { Save, Search, Download, Plus, X, Loader, Filter, CheckCircle } from 'lucide-react';
+import { Save, Search, Download, Plus, X, Loader, Filter, CheckCircle, AlertTriangle, Printer } from 'lucide-react';
+
+interface DeviationEntry {
+    consumer: Consumer;
+    prevMonthConsumption: number;
+    currentReading: number;
+    currentConsumption: number;
+    prevMonthDeviationType: 'higher' | 'lower';
+    prevMonthDiffPercent: number;
+    lastYearConsumption: number | null;
+    lastYearDeviationType: 'higher' | 'lower' | 'normal' | null;
+    lastYearDiffPercent: number | null;
+}
 
 export const BatchEntry: React.FC = () => {
     // Current Month/Year selection
@@ -42,6 +54,9 @@ export const BatchEntry: React.FC = () => {
     const [isSealed, setIsSealed] = useState(false);
     const [isSealing, setIsSealing] = useState(false);
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+
+    // Deviations Modal State
+    const [isDeviationsModalOpen, setIsDeviationsModalOpen] = useState(false);
 
     // Auto-save State
     const [autoSaveTick, setAutoSaveTick] = useState(Date.now());
@@ -87,6 +102,8 @@ export const BatchEntry: React.FC = () => {
         }
         return `${m.toString().padStart(2, '0')}_${y}`;
     }, [month, year]);
+
+
 
     useEffect(() => {
         loadData(true);
@@ -301,6 +318,88 @@ export const BatchEntry: React.FC = () => {
     const totalCount = tabConsumers.length;
     const filledCount = tabConsumers.filter(c => readings[c.id] !== undefined).length;
 
+    // Calculate Water Consumption Deviations (±20% vs previous month)
+    const deviationsList = useMemo(() => {
+        if (activeTab !== 'water') return [];
+
+        const list: DeviationEntry[] = [];
+
+        tabConsumers.forEach(c => {
+            const currentReading = readings[c.id];
+            if (currentReading === undefined) return;
+
+            const currentConsumption = calculateConsumption(c);
+            if (currentConsumption === null) return;
+
+            const prevReading = c.readings[prevKey];
+            const prevPrevReading = c.readings[prevPrevKey];
+
+            // If there is no last month consumption baseline, skip entry
+            if (prevReading === undefined || prevPrevReading === undefined) return;
+
+            const prevMonthConsumption = prevReading - prevPrevReading;
+            if (prevMonthConsumption <= 0) return;
+
+            const higherThreshold = prevMonthConsumption * 1.2;
+            const lowerThreshold = prevMonthConsumption * 0.8;
+
+            let prevMonthDeviationType: 'higher' | 'lower' | null = null;
+            if (currentConsumption > higherThreshold) {
+                prevMonthDeviationType = 'higher';
+            } else if (currentConsumption < lowerThreshold) {
+                prevMonthDeviationType = 'lower';
+            }
+
+            if (!prevMonthDeviationType) return;
+
+            const prevMonthDiffPercent = Math.round(((currentConsumption - prevMonthConsumption) / prevMonthConsumption) * 100);
+
+            // Same Month Last Year
+            const lastYearReading = c.readings[lastYearKey];
+            const prevLastYearReading = c.readings[prevLastYearKey];
+
+            let lastYearConsumption: number | null = null;
+            let lastYearDeviationType: 'higher' | 'lower' | 'normal' | null = null;
+            let lastYearDiffPercent: number | null = null;
+
+            if (lastYearReading !== undefined && prevLastYearReading !== undefined) {
+                const lyCons = lastYearReading - prevLastYearReading;
+                lastYearConsumption = lyCons < 0 ? 0 : lyCons;
+
+                if (lastYearConsumption > 0) {
+                    if (currentConsumption > lastYearConsumption * 1.2) {
+                        lastYearDeviationType = 'higher';
+                    } else if (currentConsumption < lastYearConsumption * 0.8) {
+                        lastYearDeviationType = 'lower';
+                    } else {
+                        lastYearDeviationType = 'normal';
+                    }
+                    lastYearDiffPercent = Math.round(((currentConsumption - lastYearConsumption) / lastYearConsumption) * 100);
+                } else {
+                    lastYearDeviationType = 'normal';
+                }
+            }
+
+            list.push({
+                consumer: c,
+                prevMonthConsumption,
+                currentReading,
+                currentConsumption,
+                prevMonthDeviationType,
+                prevMonthDiffPercent,
+                lastYearConsumption,
+                lastYearDeviationType,
+                lastYearDiffPercent
+            });
+        });
+
+        return list;
+    }, [tabConsumers, readings, prevKey, prevPrevKey, lastYearKey, prevLastYearKey, activeTab]);
+
+    const handlePrintDeviations = () => {
+        window.print();
+    };
+
     const filteredConsumers = useMemo(() => {
         let result = consumers;
 
@@ -479,6 +578,16 @@ export const BatchEntry: React.FC = () => {
                     </button>
 
                     <div className="flex gap-2">
+                        {activeTab === 'water' && (
+                            <button
+                                onClick={() => setIsDeviationsModalOpen(true)}
+                                className="btn p-2 bg-amber-500 hover:bg-amber-600 text-white shadow-sm font-bold text-sm md:text-base px-3 md:px-4 rounded-md flex items-center gap-1.5 transition-colors"
+                                title="בדוק חריגות צריכה (20% ומעלה)"
+                            >
+                                <AlertTriangle className="w-4 h-4" />
+                                <span className="hidden md:inline">בדוק חריגות</span>
+                            </button>
+                        )}
                         <button
                             onClick={handleExport}
                             className="btn p-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 shadow-sm"
@@ -514,20 +623,20 @@ export const BatchEntry: React.FC = () => {
             </header >
 
             {/* Table Container - Mobile Full Bleed using negative margin */}
-            < div className="bg-white md:rounded-lg shadow border-y md:border border-gray-200 overflow-hidden" >
-                <div className="overflow-x-auto">
-                    <table className="w-full text-right min-w-[600px] md:min-w-[800px]">
+            <div className="bg-white md:rounded-lg shadow border-y md:border border-gray-200 overflow-hidden">
+                <div className="overflow-auto max-h-[calc(100vh-210px)] md:max-h-[calc(100vh-190px)]">
+                    <table className="w-full text-right min-w-[600px] md:min-w-[800px] border-separate border-spacing-0">
                         <thead className="bg-gray-50 text-gray-600 font-medium text-xs md:text-sm">
                             <tr>
                                 {/* Sticky # Column - Hidden on Mobile */}
-                                <th className="hidden md:table-cell p-2 md:p-3 w-16 sticky right-0 bg-gray-50 z-20 border-l border-gray-100">#</th>
+                                <th className="hidden md:table-cell p-2 md:p-3 w-16 sticky top-0 right-0 bg-gray-50 z-30 border-l border-b border-gray-200">#</th>
                                 {/* Sticky Name Column - Mobile: Right-0, Desktop: Right-16 */}
-                                <th className="p-2 md:p-3 sticky right-0 md:right-16 bg-gray-50 z-10 border-l border-gray-100 w-[45vw] md:w-auto text-right">שם</th>
-                                <th className="p-2 md:p-3 whitespace-nowrap">מונה</th>
-                                <th className="p-2 md:p-3 text-center whitespace-nowrap">קודם ({prevKey.split('_')[0]})</th>
-                                <th className="p-2 md:p-3 text-center whitespace-nowrap bg-orange-50/50 text-orange-800">צריכה קודמת</th>
-                                <th className="p-2 md:p-3 text-center bg-green-50 text-green-800 whitespace-nowrap">נוכחי ({targetKey.split('_')[0]})</th>
-                                <th className="p-2 md:p-3 text-center bg-blue-50 text-blue-800 whitespace-nowrap">צריכה</th>
+                                <th className="p-2 md:p-3 sticky top-0 right-0 md:right-16 bg-gray-50 z-30 border-l border-b border-gray-200 w-[45vw] md:w-auto text-right">שם</th>
+                                <th className="p-2 md:p-3 sticky top-0 bg-gray-50 z-20 border-b border-gray-200 whitespace-nowrap">מונה</th>
+                                <th className="p-2 md:p-3 sticky top-0 bg-gray-50 z-20 border-b border-gray-200 text-center whitespace-nowrap">קודם ({prevKey.split('_')[0]})</th>
+                                <th className="p-2 md:p-3 sticky top-0 bg-orange-100/90 text-orange-900 z-20 border-b border-gray-200 text-center whitespace-nowrap">צריכה קודמת</th>
+                                <th className="p-2 md:p-3 sticky top-0 bg-green-100/90 text-green-900 z-20 border-b border-gray-200 text-center whitespace-nowrap">נוכחי ({targetKey.split('_')[0]})</th>
+                                <th className="p-2 md:p-3 sticky top-0 bg-blue-100/90 text-blue-900 z-20 border-b border-gray-200 text-center whitespace-nowrap">צריכה</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 text-xs md:text-sm">
@@ -658,6 +767,185 @@ export const BatchEntry: React.FC = () => {
                             <button onClick={() => setIsConfirmModalOpen(false)} className="flex-1 py-2 border border-gray-200 rounded-md hover:bg-gray-50 text-gray-700 font-medium transition-colors">ביטול</button>
                             <button onClick={handleSealMonth} disabled={isSealing} className="flex-1 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium shadow-sm disabled:opacity-50 transition-colors flex items-center justify-center">
                                 {isSealing ? <Loader className="w-5 h-5 animate-spin" /> : 'אישור'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Deviations Modal */}
+            {isDeviationsModalOpen && activeTab === 'water' && (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-2 md:p-4 animate-in fade-in duration-200">
+                    <style>{`
+                        @media print {
+                            body * {
+                                visibility: hidden !important;
+                            }
+                            #printable-deviations-modal, #printable-deviations-modal * {
+                                visibility: visible !important;
+                            }
+                            #printable-deviations-modal {
+                                position: absolute !important;
+                                left: 0 !important;
+                                top: 0 !important;
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                max-height: none !important;
+                                height: auto !important;
+                                box-shadow: none !important;
+                                border: none !important;
+                                overflow: visible !important;
+                            }
+                            .no-print {
+                                display: none !important;
+                            }
+                        }
+                    `}</style>
+                    <div
+                        id="printable-deviations-modal"
+                        className="bg-white rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 border border-gray-100"
+                    >
+                        {/* Modal Header */}
+                        <div className="p-4 md:p-6 border-b border-gray-200 flex justify-between items-center bg-gray-50 no-print">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-amber-100 text-amber-700 rounded-lg">
+                                    <AlertTriangle className="w-6 h-6" />
+                                </div>
+                                <div>
+                                    <h2 className="text-lg md:text-xl font-bold text-gray-800">
+                                        בדיקת חריגות צריכת מים - {month.toString().padStart(2, '0')}/20{year}
+                                    </h2>
+                                    <p className="text-xs md:text-sm text-gray-500">
+                                        נמצאו <strong className="text-amber-700 font-bold">{deviationsList.length}</strong> צרכנים עם חריגת צריכה של מעל 20% (עליה או ירידה) לעומת חודש קודם
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setIsDeviationsModalOpen(false)}
+                                className="text-gray-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+                                title="סגור חלון"
+                            >
+                                <X className="w-6 h-6" />
+                            </button>
+                        </div>
+
+                        {/* Print Only Header */}
+                        <div className="hidden print:block p-4 border-b text-right">
+                            <h1 className="text-xl font-bold text-gray-900">דוח חריגות צריכת מים - {month.toString().padStart(2, '0')}/20{year}</h1>
+                            <p className="text-sm text-gray-600">צרכנים עם חריגה של 20% ומעלה לעומת חודש קודם</p>
+                        </div>
+
+                        {/* Legend Bar */}
+                        <div className="px-4 md:px-6 py-3 bg-slate-50 border-b border-gray-200 text-xs md:text-sm flex flex-wrap items-center justify-between gap-3 no-print">
+                            <div className="flex flex-wrap items-center gap-3">
+                                <span className="font-semibold text-gray-700">מקרא חריגות:</span>
+                                <div className="flex items-center gap-1.5 bg-green-100 text-green-800 px-2.5 py-1 rounded-full text-xs font-bold border border-green-200">
+                                    <span className="w-2 h-2 rounded-full bg-green-600"></span>
+                                    חריגה כלפי מעלה (&gt; 20% עליה)
+                                </div>
+                                <div className="flex items-center gap-1.5 bg-purple-100 text-purple-800 px-2.5 py-1 rounded-full text-xs font-bold border border-purple-200">
+                                    <span className="w-2 h-2 rounded-full bg-purple-600"></span>
+                                    חריגה כלפי מטה (&lt; 20% ירידה)
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Table Content */}
+                        <div className="p-4 md:p-6 overflow-y-auto flex-1">
+                            {deviationsList.length === 0 ? (
+                                <div className="text-center py-12 bg-gray-50 rounded-lg border border-dashed border-gray-200">
+                                    <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-3" />
+                                    <h3 className="text-lg font-bold text-gray-800">לא נמצאו חריגות צריכה!</h3>
+                                    <p className="text-gray-500 text-sm mt-1">
+                                        כל הצריכות שנבדקו נמצאות בטווח תקין (שינוי של פחות מ-20% לעומת חודש קודם).
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="overflow-auto rounded-lg border border-gray-200 max-h-[60vh]">
+                                    <table className="w-full text-right text-xs md:text-sm border-separate border-spacing-0">
+                                        <thead className="bg-gray-100 text-gray-700 font-bold">
+                                            <tr>
+                                                <th className="p-3 text-right sticky top-0 bg-gray-100 z-10 border-b border-gray-200">שם</th>
+                                                <th className="p-3 text-right sticky top-0 bg-gray-100 z-10 border-b border-gray-200">מספר מונה</th>
+                                                <th className="p-3 text-center sticky top-0 bg-gray-100 z-10 border-b border-gray-200">צריכה חודש קודם</th>
+                                                <th className="p-3 text-center sticky top-0 bg-gray-100 z-10 border-b border-gray-200">קריאה נוכחית</th>
+                                                <th className="p-3 text-center sticky top-0 bg-gray-100 z-10 border-b border-gray-200">צריכה נוכחית</th>
+                                                <th className="p-3 text-center sticky top-0 bg-gray-100 z-10 border-b border-gray-200">צריכה אשתקד (אותו חודש)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-200">
+                                            {deviationsList.map(item => (
+                                                <tr key={item.consumer.id} className="hover:bg-gray-50">
+                                                    <td className="p-3 font-bold text-gray-800">{item.consumer.name}</td>
+                                                    <td className="p-3 font-mono text-gray-600">{item.consumer.meter_number}</td>
+
+                                                    {/* Previous Month Consumption KPI */}
+                                                    <td className="p-3 text-center">
+                                                        <span className={`inline-flex items-center gap-1 font-mono font-bold px-2.5 py-1 rounded-full text-xs ${
+                                                            item.prevMonthDeviationType === 'higher'
+                                                                ? 'bg-green-100 text-green-800 border border-green-300'
+                                                                : 'bg-purple-100 text-purple-800 border border-purple-300'
+                                                        }`}>
+                                                            {item.prevMonthConsumption.toLocaleString()}
+                                                            <span className="text-[10px] opacity-80">
+                                                                ({item.prevMonthDiffPercent > 0 ? `+${item.prevMonthDiffPercent}%` : `${item.prevMonthDiffPercent}%`})
+                                                            </span>
+                                                        </span>
+                                                    </td>
+
+                                                    {/* Current Month Reading */}
+                                                    <td className="p-3 text-center font-mono font-bold text-gray-700">
+                                                        {item.currentReading.toLocaleString()}
+                                                    </td>
+
+                                                    {/* Current Month Consumption */}
+                                                    <td className="p-3 text-center font-mono font-bold text-blue-700 bg-blue-50/50">
+                                                        {item.currentConsumption.toLocaleString()}
+                                                    </td>
+
+                                                    {/* Last Year (Same Month) Consumption KPI */}
+                                                    <td className="p-3 text-center">
+                                                        {item.lastYearConsumption !== null ? (
+                                                            <span className={`inline-flex items-center gap-1 font-mono font-bold px-2.5 py-1 rounded-full text-xs ${
+                                                                item.lastYearDeviationType === 'higher'
+                                                                    ? 'bg-green-100 text-green-800 border border-green-300'
+                                                                    : item.lastYearDeviationType === 'lower'
+                                                                    ? 'bg-purple-100 text-purple-800 border border-purple-300'
+                                                                    : 'text-gray-700'
+                                                            }`}>
+                                                                {item.lastYearConsumption.toLocaleString()}
+                                                                {item.lastYearDiffPercent !== null && item.lastYearDeviationType !== 'normal' && (
+                                                                    <span className="text-[10px] opacity-80">
+                                                                        ({item.lastYearDiffPercent > 0 ? `+${item.lastYearDiffPercent}%` : `${item.lastYearDiffPercent}%`})
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-gray-400 font-mono">-</span>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Modal Footer */}
+                        <div className="p-4 border-t border-gray-200 bg-gray-50 flex justify-between items-center no-print">
+                            <button
+                                onClick={handlePrintDeviations}
+                                className="btn px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium text-sm flex items-center gap-2 shadow-sm transition-colors"
+                            >
+                                <Printer className="w-4 h-4" />
+                                <span>הדפס רשימה</span>
+                            </button>
+                            <button
+                                onClick={() => setIsDeviationsModalOpen(false)}
+                                className="btn px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-md font-medium text-sm transition-colors"
+                            >
+                                סגור חלון
                             </button>
                         </div>
                     </div>
