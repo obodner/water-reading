@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react';
 import { FileText, Upload, X, AlertCircle, Sparkles, Copy, Check, Loader2 } from 'lucide-react';
-import { extractTextFromFile } from '../services/fileExtractionService';
 import { summarizeProtocols } from '../services/geminiService';
 
 export const ProtocolSummary: React.FC = () => {
@@ -31,8 +30,7 @@ export const ProtocolSummary: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const texts = await Promise.all(files.map((file: File) => extractTextFromFile(file)));
-            const result = await summarizeProtocols(texts);
+            const result = await summarizeProtocols(files);
             setSummary(result);
         } catch (err: any) {
             console.error(err);
