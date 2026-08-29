@@ -29,12 +29,6 @@ export const BatchEntry: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [activeTab, setActiveTab] = useState<'water' | 'electricity'>('water');
 
-    // Keep live refs to prevent stale closure issues in async callbacks (auto-save / loadData)
-    const readingsRef = useRef(readings);
-    const dirtyRef = useRef(dirty);
-    useEffect(() => { readingsRef.current = readings; }, [readings]);
-    useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
-
     // New Consumer Modal State
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isSubmittingConsumer, setIsSubmittingConsumer] = useState(false);
@@ -73,6 +67,50 @@ export const BatchEntry: React.FC = () => {
         }
         return `${m.toString().padStart(2, '0')}_${y}`;
     }, [month, year]);
+
+    // Keep live refs to prevent stale closure issues in async callbacks (auto-save / loadData / unmount)
+    const readingsRef = useRef(readings);
+    const dirtyRef = useRef(dirty);
+    const targetKeyRef = useRef(targetKey);
+    const consumersRef = useRef(consumers);
+    const isSealedRef = useRef(isSealed);
+    const prevKeyRef = useRef(prevKey);
+    useEffect(() => { readingsRef.current = readings; }, [readings]);
+    useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+    useEffect(() => { targetKeyRef.current = targetKey; }, [targetKey]);
+    useEffect(() => { consumersRef.current = consumers; }, [consumers]);
+    useEffect(() => { isSealedRef.current = isSealed; }, [isSealed]);
+    useEffect(() => { prevKeyRef.current = prevKey; }, [prevKey]);
+
+    // Auto-save on component unmount (navigating away from page)
+    useEffect(() => {
+        return () => {
+            if (dirtyRef.current.size > 0 && !isSealedRef.current) {
+                const dirtyIds = Array.from(dirtyRef.current);
+                const snapshotValues: Record<string, number | undefined> = {};
+                dirtyIds.forEach(id => {
+                    snapshotValues[id] = readingsRef.current[id];
+                });
+
+                const updates = dirtyIds.map(id => {
+                    const val = snapshotValues[id];
+                    const c = consumersRef.current.find(x => x.id === id);
+                    let cons = 0;
+                    if (c && val !== undefined) {
+                        const prev = c.readings[prevKeyRef.current] || 0;
+                        const diff = val - prev;
+                        cons = diff < 0 ? 0 : diff;
+                    }
+
+                    return { consumerId: id, reading: val || 0, consumption: cons };
+                });
+
+                saveBatchReadings(targetKeyRef.current, updates).catch(e => {
+                    console.error('Failed to auto-save on unmount:', e);
+                });
+            }
+        };
+    }, []);
 
     // Calculate previous-previous key (Month - 2) for Previous Consumption calc
     const prevPrevKey = useMemo(() => {
@@ -227,15 +265,15 @@ export const BatchEntry: React.FC = () => {
         }
     };
 
-    const handleSave = async (silent = false) => {
-        if (isSealed) return false;
+    const handleSave = async (silent = false, skipReload = false) => {
+        if (isSealedRef.current) return false;
 
         const dirtyIds = Array.from(dirtyRef.current);
 
         // If no changes, just reload or do nothing
         if (dirtyIds.length === 0) {
             if (!silent) alert('לא בוצעו שינויים לשמירה');
-            await loadData(false); // Reload to get latest data from other users
+            if (!skipReload) await loadData(false); // Reload to get latest data from other users
             return true;
         }
 
@@ -252,14 +290,14 @@ export const BatchEntry: React.FC = () => {
             // Only prepare updates for dirty records
             const updates = dirtyIds.map(id => {
                 const val = snapshotValues[id];
-                const c = consumers.find(x => x.id === id)!;
+                const c = consumersRef.current.find(x => x.id === id)!;
                 // Recalculate consumption based on the new reading
                 const cons = calculateConsumption(c) ?? 0;
 
                 return { consumerId: id, reading: val || 0, consumption: cons };
             });
 
-            await saveBatchReadings(targetKey, updates);
+            await saveBatchReadings(targetKeyRef.current, updates);
 
             if (!silent) alert('הנתונים נשמרו בהצלחה');
 
@@ -276,7 +314,9 @@ export const BatchEntry: React.FC = () => {
             });
 
             // Reload data to reflect our changes AND fetch any updates from other users, preserving unsaved edits
-            await loadData(false);
+            if (!skipReload) {
+                await loadData(false);
+            }
             return true;
         } catch (e) {
             console.error(e);
@@ -285,6 +325,33 @@ export const BatchEntry: React.FC = () => {
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleTabChange = async (newTab: 'water' | 'electricity') => {
+        if (newTab === activeTab) return;
+        if (dirtyRef.current.size > 0 && !isSealedRef.current) {
+            const saved = await handleSave(true, true);
+            if (!saved) return;
+        }
+        setActiveTab(newTab);
+    };
+
+    const handleMonthChange = async (newMonth: number) => {
+        if (newMonth === month) return;
+        if (dirtyRef.current.size > 0 && !isSealedRef.current) {
+            const saved = await handleSave(true, true);
+            if (!saved) return;
+        }
+        setMonth(newMonth);
+    };
+
+    const handleYearChange = async (newYear: number) => {
+        if (newYear === year) return;
+        if (dirtyRef.current.size > 0 && !isSealedRef.current) {
+            const saved = await handleSave(true, true);
+            if (!saved) return;
+        }
+        setYear(newYear);
     };
 
     const handleAddConsumer = async (e: React.FormEvent) => {
@@ -485,14 +552,14 @@ export const BatchEntry: React.FC = () => {
             {/* Tab Navigation */}
             <div className="flex border-b border-gray-200">
                 <button
-                    onClick={() => setActiveTab('water')}
+                    onClick={() => handleTabChange('water')}
                     className={`px-6 py-3 text-sm font-bold transition-colors border-b-2 ${activeTab === 'water' ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
                         }`}
                 >
                     מים
                 </button>
                 <button
-                    onClick={() => setActiveTab('electricity')}
+                    onClick={() => handleTabChange('electricity')}
                     className={`px-6 py-3 text-sm font-bold transition-colors border-b-2 ${activeTab === 'electricity' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700'
                         }`}
                 >
@@ -507,13 +574,13 @@ export const BatchEntry: React.FC = () => {
                             הזנה חודשית - {activeTab === 'water' ? 'מים' : 'חשמל'}
                         </h1>
                         <div className="flex items-center gap-2 bg-blue-50 p-1.5 md:p-2 rounded-md">
-                            <select value={month} onChange={e => setMonth(Number(e.target.value))} className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer text-sm md:text-base">
+                            <select value={month} onChange={e => handleMonthChange(Number(e.target.value))} className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer text-sm md:text-base">
                                 {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
                                     <option key={m} value={m}>{m}</option>
                                 ))}
                             </select>
                             <span className="text-blue-400">/</span>
-                            <select value={year} onChange={e => setYear(Number(e.target.value))} className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer text-sm md:text-base">
+                            <select value={year} onChange={e => handleYearChange(Number(e.target.value))} className="bg-transparent font-bold text-blue-800 outline-none cursor-pointer text-sm md:text-base">
                                 <option value={24}>2024</option>
                                 <option value={25}>2025</option>
                                 <option value={26}>2026</option>
