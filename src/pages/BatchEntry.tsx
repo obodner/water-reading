@@ -7,10 +7,10 @@ interface DeviationEntry {
     prevMonthConsumption: number;
     currentReading: number;
     currentConsumption: number;
-    prevMonthDeviationType: 'higher' | 'lower';
+    prevMonthDeviationType: 'higher';
     prevMonthDiffPercent: number;
     lastYearConsumption: number | null;
-    lastYearDeviationType: 'higher' | 'lower' | 'normal' | null;
+    lastYearDeviationType: 'higher' | 'normal' | null;
     lastYearDiffPercent: number | null;
 }
 
@@ -385,7 +385,7 @@ export const BatchEntry: React.FC = () => {
     const totalCount = tabConsumers.length;
     const filledCount = tabConsumers.filter(c => readings[c.id] !== undefined).length;
 
-    // Calculate Water Consumption Deviations (±20% vs previous month)
+    // Calculate Water Consumption Deviations (>30% higher vs previous month)
     const deviationsList = useMemo(() => {
         if (activeTab !== 'water') return [];
 
@@ -407,14 +407,11 @@ export const BatchEntry: React.FC = () => {
             const prevMonthConsumption = prevReading - prevPrevReading;
             if (prevMonthConsumption <= 0) return;
 
-            const higherThreshold = prevMonthConsumption * 1.2;
-            const lowerThreshold = prevMonthConsumption * 0.8;
+            const higherThreshold = prevMonthConsumption * 1.3;
 
-            let prevMonthDeviationType: 'higher' | 'lower' | null = null;
+            let prevMonthDeviationType: 'higher' | null = null;
             if (currentConsumption > higherThreshold) {
                 prevMonthDeviationType = 'higher';
-            } else if (currentConsumption < lowerThreshold) {
-                prevMonthDeviationType = 'lower';
             }
 
             if (!prevMonthDeviationType) return;
@@ -426,7 +423,7 @@ export const BatchEntry: React.FC = () => {
             const prevLastYearReading = c.readings[prevLastYearKey];
 
             let lastYearConsumption: number | null = null;
-            let lastYearDeviationType: 'higher' | 'lower' | 'normal' | null = null;
+            let lastYearDeviationType: 'higher' | 'normal' | null = null;
             let lastYearDiffPercent: number | null = null;
 
             if (lastYearReading !== undefined && prevLastYearReading !== undefined) {
@@ -434,10 +431,8 @@ export const BatchEntry: React.FC = () => {
                 lastYearConsumption = lyCons < 0 ? 0 : lyCons;
 
                 if (lastYearConsumption > 0) {
-                    if (currentConsumption > lastYearConsumption * 1.2) {
+                    if (currentConsumption > lastYearConsumption * 1.3) {
                         lastYearDeviationType = 'higher';
-                    } else if (currentConsumption < lastYearConsumption * 0.8) {
-                        lastYearDeviationType = 'lower';
                     } else {
                         lastYearDeviationType = 'normal';
                     }
@@ -649,7 +644,7 @@ export const BatchEntry: React.FC = () => {
                             <button
                                 onClick={() => setIsDeviationsModalOpen(true)}
                                 className="btn p-2 bg-amber-500 hover:bg-amber-600 text-white shadow-sm font-bold text-sm md:text-base px-3 md:px-4 rounded-md flex items-center gap-1.5 transition-colors"
-                                title="בדוק חריגות צריכה (20% ומעלה)"
+                                title="בדוק חריגות צריכה (30% ומעלה)"
                             >
                                 <AlertTriangle className="w-4 h-4" />
                                 <span className="hidden md:inline">בדוק חריגות</span>
@@ -883,7 +878,7 @@ export const BatchEntry: React.FC = () => {
                                         בדיקת חריגות צריכת מים - {month.toString().padStart(2, '0')}/20{year}
                                     </h2>
                                     <p className="text-xs md:text-sm text-gray-500">
-                                        נמצאו <strong className="text-amber-700 font-bold">{deviationsList.length}</strong> צרכנים עם חריגת צריכה של מעל 20% (עליה או ירידה) לעומת חודש קודם
+                                        נמצאו <strong className="text-amber-700 font-bold">{deviationsList.length}</strong> צרכנים עם חריגת צריכה של מעל 30% (עליה) לעומת חודש קודם
                                     </p>
                                 </div>
                             </div>
@@ -899,7 +894,7 @@ export const BatchEntry: React.FC = () => {
                         {/* Print Only Header */}
                         <div className="hidden print:block p-4 border-b text-right">
                             <h1 className="text-xl font-bold text-gray-900">דוח חריגות צריכת מים - {month.toString().padStart(2, '0')}/20{year}</h1>
-                            <p className="text-sm text-gray-600">צרכנים עם חריגה של 20% ומעלה לעומת חודש קודם</p>
+                            <p className="text-sm text-gray-600">צרכנים עם חריגה של 30% ומעלה לעומת חודש קודם</p>
                         </div>
 
                         {/* Legend Bar */}
@@ -908,11 +903,7 @@ export const BatchEntry: React.FC = () => {
                                 <span className="font-semibold text-gray-700">מקרא חריגות:</span>
                                 <div className="flex items-center gap-1.5 bg-green-100 text-green-800 px-2.5 py-1 rounded-full text-xs font-bold border border-green-200">
                                     <span className="w-2 h-2 rounded-full bg-green-600"></span>
-                                    חריגה כלפי מעלה (&gt; 20% עליה)
-                                </div>
-                                <div className="flex items-center gap-1.5 bg-purple-100 text-purple-800 px-2.5 py-1 rounded-full text-xs font-bold border border-purple-200">
-                                    <span className="w-2 h-2 rounded-full bg-purple-600"></span>
-                                    חריגה כלפי מטה (&lt; 20% ירידה)
+                                    חריגה כלפי מעלה (&gt; 30% עליה)
                                 </div>
                             </div>
                         </div>
@@ -924,7 +915,7 @@ export const BatchEntry: React.FC = () => {
                                     <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-3" />
                                     <h3 className="text-lg font-bold text-gray-800">לא נמצאו חריגות צריכה!</h3>
                                     <p className="text-gray-500 text-sm mt-1">
-                                        כל הצריכות שנבדקו נמצאות בטווח תקין (שינוי של פחות מ-20% לעומת חודש קודם).
+                                        כל הצריכות שנבדקו נמצאות בטווח תקין (עליה של פחות מ-30% לעומת חודש קודם).
                                     </p>
                                 </div>
                             ) : (
@@ -948,11 +939,7 @@ export const BatchEntry: React.FC = () => {
 
                                                     {/* Previous Month Consumption KPI */}
                                                     <td className="p-3 text-center">
-                                                        <span className={`inline-flex items-center gap-1 font-mono font-bold px-2.5 py-1 rounded-full text-xs ${
-                                                            item.prevMonthDeviationType === 'higher'
-                                                                ? 'bg-green-100 text-green-800 border border-green-300'
-                                                                : 'bg-purple-100 text-purple-800 border border-purple-300'
-                                                        }`}>
+                                                        <span className="inline-flex items-center gap-1 font-mono font-bold px-2.5 py-1 rounded-full text-xs bg-green-100 text-green-800 border border-green-300">
                                                             {item.prevMonthConsumption.toLocaleString()}
                                                             <span className="text-[10px] opacity-80">
                                                                 ({item.prevMonthDiffPercent > 0 ? `+${item.prevMonthDiffPercent}%` : `${item.prevMonthDiffPercent}%`})
@@ -976,8 +963,6 @@ export const BatchEntry: React.FC = () => {
                                                             <span className={`inline-flex items-center gap-1 font-mono font-bold px-2.5 py-1 rounded-full text-xs ${
                                                                 item.lastYearDeviationType === 'higher'
                                                                     ? 'bg-green-100 text-green-800 border border-green-300'
-                                                                    : item.lastYearDeviationType === 'lower'
-                                                                    ? 'bg-purple-100 text-purple-800 border border-purple-300'
                                                                     : 'text-gray-700'
                                                             }`}>
                                                                 {item.lastYearConsumption.toLocaleString()}
