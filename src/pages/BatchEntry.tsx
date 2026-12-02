@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { getConsumers, Consumer, saveBatchReadings, addConsumer, sealMonth, isMonthSealed } from '../services/db';
-import { Save, Search, Download, Plus, X, Loader, Filter, CheckCircle, AlertTriangle, Printer } from 'lucide-react';
+import { Save, Search, Download, Plus, X, Loader, Filter, CheckCircle, AlertTriangle, Printer, Sparkles } from 'lucide-react';
+import { AiMeterImportModal } from '../components/AiMeterImportModal';
 
 interface DeviationEntry {
     consumer: Consumer;
@@ -51,6 +52,26 @@ export const BatchEntry: React.FC = () => {
 
     // Deviations Modal State
     const [isDeviationsModalOpen, setIsDeviationsModalOpen] = useState(false);
+
+    // AI Meter Import Modal State
+    const [isAiImportOpen, setIsAiImportOpen] = useState(false);
+    const [aiPendingCount, setAiPendingCount] = useState(0);
+
+    const handleApplyAiReadings = (entries: Record<string, number>) => {
+        if (isSealed) return;
+        const entryIds = Object.keys(entries);
+        if (entryIds.length === 0) return;
+
+        setReadings(prev => ({
+            ...prev,
+            ...entries
+        }));
+        setDirty(prev => {
+            const next = new Set(prev);
+            entryIds.forEach(id => next.add(id));
+            return next;
+        });
+    };
 
     // Auto-save State
     const [autoSaveTick, setAutoSaveTick] = useState(Date.now());
@@ -640,6 +661,26 @@ export const BatchEntry: React.FC = () => {
                     </button>
 
                     <div className="flex gap-2">
+                        <button
+                            onClick={() => setIsAiImportOpen(true)}
+                            disabled={isSealed}
+                            className={`btn p-2 shadow-sm font-bold text-sm md:text-base px-3 md:px-4 rounded-md flex items-center gap-1.5 transition-colors ${
+                                isSealed
+                                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                    : 'bg-purple-600 hover:bg-purple-700 text-white'
+                            }`}
+                            title={isSealed ? 'לא ניתן לסרוק - החודש חתום' : 'סריקת תמונות מונים באמצעות AI'}
+                        >
+                            <Sparkles className="w-4 h-4" />
+                            <span className="hidden md:inline">
+                                {aiPendingCount > 0 ? `AI סריקת מונים (${aiPendingCount} ממתינים)` : 'AI סריקת מונים'}
+                            </span>
+                            {aiPendingCount > 0 && (
+                                <span className="md:hidden text-xs bg-white/20 px-1.5 py-0.5 rounded-full">
+                                    {aiPendingCount}
+                                </span>
+                            )}
+                        </button>
                         {activeTab === 'water' && (
                             <button
                                 onClick={() => setIsDeviationsModalOpen(true)}
@@ -1003,6 +1044,19 @@ export const BatchEntry: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <AiMeterImportModal
+                isOpen={isAiImportOpen}
+                onClose={() => setIsAiImportOpen(false)}
+                consumers={consumers}
+                activeTab={activeTab}
+                targetKey={targetKey}
+                prevKey={prevKey}
+                prevPrevKey={prevPrevKey}
+                currentReadings={readings}
+                onApplyReadings={handleApplyAiReadings}
+                onPendingCountChange={setAiPendingCount}
+            />
         </div >
     );
 };
